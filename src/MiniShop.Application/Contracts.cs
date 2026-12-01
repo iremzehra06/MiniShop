@@ -14,6 +14,19 @@ public interface IUnitOfWork
 {
     Task Save();
 }
+public interface ICacheService
+{
+    Task<T?> Get<T>(string key);
+    Task Set<T>(string key, T value, TimeSpan ttl);
+    Task Remove(string key);
+}
+public record CartSnapshot(Guid Version, Dictionary<Guid, int> Items);
+public interface ICartStore
+{
+    Task<CartSnapshot> Read(Guid userId);
+    Task<Guid> Update(Guid userId, Guid productId, int quantity);
+    Task ClearIfVersion(Guid userId, Guid version);
+}
 public interface IEmailService
 {
     Task Send(string email, string subject, string html);
@@ -30,6 +43,7 @@ public interface ITokenService
 public record CategoryInput(string Name);
 public record ProductInput(string Name, decimal Price, int Stock, Guid CategoryId);
 public record Credentials(string Email, string Password);
+public record CartInput(int Quantity);
 public record TokenInput(string Token);
 public record ResetInput(string Token, string Password);
 public record EmailInput(string Email);
@@ -58,10 +72,19 @@ public sealed class EmailValidator : AbstractValidator<EmailInput>
 
 public sealed class CatalogService(
     IRepository<Category> categories, IRepository<Product> products,
-    IUnitOfWork unit)
+    IUnitOfWork unit, ICacheService cache)
 {
+    public const string ProductListKey = "catalog:products";
     public Task<List<Category>> Categories() => categories.List();
-    public Task<List<Product>> Products() => products.List();
+
+    public async Task<List<Product>> Products()
+    {
+        var cached = await cache.Get<List<Product>>(ProductListKey);
+        if (cached is not null) return cached;
+        var data = await products.List();
+        await cache.Set(ProductListKey, data, TimeSpan.FromMinutes(2));
+        return data;
+    }
 
     public async Task<Category?> WriteCategory(Guid? id, CategoryInput input)
     {
@@ -87,6 +110,7 @@ public sealed class CatalogService(
         product.CategoryId = input.CategoryId;
         if (id is null) products.Add(product);
         await unit.Save();
+        await cache.Remove(ProductListKey);
         return product;
     }
 
@@ -96,6 +120,7 @@ public sealed class CatalogService(
         if (entity is null) return false;
         repository.Remove(entity);
         await unit.Save();
+        if (entity is Product) await cache.Remove(ProductListKey);
         return true;
     }
 }
