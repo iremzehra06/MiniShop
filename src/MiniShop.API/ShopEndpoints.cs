@@ -1,4 +1,5 @@
 using FluentValidation;
+using Hangfire;
 using MiniShop.Application;
 using MiniShop.Domain;
 
@@ -38,28 +39,31 @@ public static class ShopEndpoints
         var cart = api.MapGroup("/cart").RequireAuthorization();
         cart.MapGet("/", async (HttpContext context, ICartStore store) => (await store.Read(context.User.UserId())).Items);
         cart.MapPut("/{id:guid}", async (Guid id, CartInput input, HttpContext context,
-            IRepository<Product> repo, ICartStore store) =>
+            IRepository<Product> repo, ICartStore store, IBackgroundJobClient jobs) =>
         {
             if (input.Quantity < 0 || input.Quantity > 1000)
                 throw new ValidationException("Miktar 0 ile 1000 arasında olmalı.");
             if (input.Quantity > 0 && await repo.Find(id) is not { } product)
                 return Results.NotFound();
             var userId = context.User.UserId();
-            await store.Update(userId, id, input.Quantity);
+            var version = await store.Update(userId, id, input.Quantity);
+            jobs.Schedule<ShopJobs>(x => x.Remind(userId, version), TimeSpan.FromHours(24));
             return Results.NoContent();
         });
-        cart.MapDelete("/{id:guid}", async (Guid id, HttpContext context, ICartStore store) =>
+        cart.MapDelete("/{id:guid}", async (Guid id, HttpContext context, ICartStore store, IBackgroundJobClient jobs) =>
         {
             var userId = context.User.UserId();
-            await store.Update(userId, id, 0);
+            var version = await store.Update(userId, id, 0);
+            jobs.Schedule<ShopJobs>(x => x.Remind(userId, version), TimeSpan.FromHours(24));
             return Results.NoContent();
         });
 
         var orders = api.MapGroup("/orders").RequireAuthorization();
         orders.MapGet("/", (HttpContext context, OrderService service) => service.List(context.User.UserId()));
-        orders.MapPost("/", async (HttpContext context, OrderService service) =>
+        orders.MapPost("/", async (HttpContext context, OrderService service, IBackgroundJobClient jobs) =>
         {
             var order = await service.Checkout(context.User.UserId());
+            jobs.Enqueue<ShopJobs>(x => x.DispatchOrder(order.Id));
             return Results.Accepted(value: order);
         });
         orders.MapGet("/all", (OrderService service) => service.List(null)).RequireAuthorization("Admin");

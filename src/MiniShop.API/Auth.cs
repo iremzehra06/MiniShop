@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using FluentValidation;
+using Hangfire;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using MiniShop.Application;
@@ -51,7 +52,7 @@ public static class Auth
         return Results.Accepted();
     }
 
-    private static async Task<IResult> Confirm(ResetInput input, ShopDb db, ITokenService tokens,
+    private static async Task<IResult> Confirm(ResetInput input, ShopDb db, ITokenService tokens, IBackgroundJobClient jobs,
         IPasswordHasher<User> passwords)
     {
         if (input.Password?.Length is not (>= 10 and <= 128)) return Results.BadRequest();
@@ -60,8 +61,9 @@ public static class Auth
         var user = await db.Users.FindAsync(id.Value);
         if (user is null) return Results.BadRequest();
         var hash = passwords.HashPassword(user, input.Password);
-        await db.Users.Where(x => x.Id == id && !x.IsEmailConfirmed)
+        var changed = await db.Users.Where(x => x.Id == id && !x.IsEmailConfirmed)
             .ExecuteUpdateAsync(set => set.SetProperty(x => x.IsEmailConfirmed, true).SetProperty(x => x.PasswordHash, hash));
+        if (changed > 0) jobs.Enqueue<ShopJobs>(x => x.Welcome(id.Value));
         return Results.NoContent();
     }
 
