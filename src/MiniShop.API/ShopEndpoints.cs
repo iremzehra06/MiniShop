@@ -35,6 +35,26 @@ public static class ShopEndpoints
         categories.MapDelete("/{id:guid}", async (Guid id, IRepository<Category> repo, CatalogService catalog) =>
             Deleted(await catalog.Delete(id, repo))).RequireAuthorization("Admin");
 
+        var cart = api.MapGroup("/cart").RequireAuthorization();
+        cart.MapGet("/", async (HttpContext context, ICartStore store) => (await store.Read(context.User.UserId())).Items);
+        cart.MapPut("/{id:guid}", async (Guid id, CartInput input, HttpContext context,
+            IRepository<Product> repo, ICartStore store) =>
+        {
+            if (input.Quantity < 0 || input.Quantity > 1000)
+                throw new ValidationException("Miktar 0 ile 1000 arasında olmalı.");
+            if (input.Quantity > 0 && await repo.Find(id) is not { } product)
+                return Results.NotFound();
+            var userId = context.User.UserId();
+            await store.Update(userId, id, input.Quantity);
+            return Results.NoContent();
+        });
+        cart.MapDelete("/{id:guid}", async (Guid id, HttpContext context, ICartStore store) =>
+        {
+            var userId = context.User.UserId();
+            await store.Update(userId, id, 0);
+            return Results.NoContent();
+        });
+
     }
 
     private static IResult Found<T>(T? value) => value is null ? Results.NotFound() : Results.Ok(value);

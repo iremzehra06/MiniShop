@@ -34,6 +34,9 @@ builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
 builder.Services.AddScoped<CatalogService>();
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(config.GetConnectionString("Redis")!));
+builder.Services.AddSingleton<RedisStore>();
+builder.Services.AddSingleton<ICacheService>(sp => sp.GetRequiredService<RedisStore>());
+builder.Services.AddSingleton<ICartStore>(sp => sp.GetRequiredService<RedisStore>());
 builder.Services.AddSingleton(jwt);
 builder.Services.AddSingleton<ITokenService, TokenService>();
 builder.Services.AddSingleton(new MailSettings(config["Mail:Host"]!, config.GetValue<int>("Mail:Port"), config["Mail:From"]!,
