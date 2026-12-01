@@ -53,6 +53,7 @@ builder.Services.AddSingleton<IEventBus>(sp => sp.GetRequiredService<OrdersBus>(
 builder.Services.AddHostedService<OrderWorker>();
 builder.Services.AddHangfire(options => options.UsePostgreSqlStorage(storage => storage.UseNpgsqlConnection(db)));
 builder.Services.AddHangfireServer();
+builder.Services.AddHealthChecks().AddCheck<ShopHealth>("dependencies");
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
 {
@@ -86,6 +87,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapOpenApi();
 app.MapScalarApiReference();
+app.MapHealthChecks("/health");
 app.MapAuth();
 app.MapShop();
 app.MapDashboardSession();
@@ -125,6 +127,21 @@ namespace MiniShop.API
                 HttpContext = context,
                 ProblemDetails = { Status = status, Detail = detail }
             });
+        }
+    }
+    public sealed class ShopHealth(IServiceScopeFactory scopes, IConnectionMultiplexer redis, ConnectionFactory rabbit)
+        : Microsoft.Extensions.Diagnostics.HealthChecks.IHealthCheck
+    {
+        public async Task<Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult> CheckHealthAsync(
+            Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckContext context, CancellationToken cancellationToken)
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var database = scope.ServiceProvider.GetRequiredService<ShopDb>();
+            if (!await database.Database.CanConnectAsync(cancellationToken))
+                return Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult.Unhealthy("PostgreSQL");
+            await redis.GetDatabase().PingAsync().WaitAsync(cancellationToken);
+            await using var connection = await rabbit.CreateConnectionAsync(cancellationToken);
+            return Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult.Healthy();
         }
     }
 }

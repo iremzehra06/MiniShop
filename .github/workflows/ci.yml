@@ -1,0 +1,38 @@
+name: MiniShop CI
+on: [push, pull_request]
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out workflow commit
+        working-directory: ${{ github.workspace }}
+        run: |
+          git clone --no-tags --no-checkout "https://github.com/$GITHUB_REPOSITORY.git" .
+          git fetch --no-tags origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - run: dotnet restore MiniShop.slnx
+      - run: dotnet build MiniShop.slnx --no-restore -c Release
+      - run: dotnet test MiniShop.slnx --no-build -c Release
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - name: Check out workflow commit
+        working-directory: ${{ github.workspace }}
+        run: |
+          git clone --no-tags --no-checkout "https://github.com/$GITHUB_REPOSITORY.git" .
+          git fetch --no-tags origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
