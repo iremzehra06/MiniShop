@@ -1,0 +1,42 @@
+{
+    "version":  1,
+    "projects":  {
+                     "minishop":  {
+                                      "projectType":  "application",
+                                      "root":  "",
+                                      "sourceRoot":  "src",
+                                      "architect":  {
+                                                        "build":  {
+                                                                      "builder":  "@angular/build:application",
+                                                                      "options":  {
+                                                                                      "browser":  "src/main.ts",
+                                                                                      "index":  "src/index.html",
+                                                                                      "tsConfig":  "tsconfig.app.json",
+                                                                                      "outputPath":  "dist/minishop",
+                                                                                      "styles":  [
+                                                                                                     "src/styles.css"
+                                                                                                 ]
+                                                                                  },
+                                                                      "configurations":  {
+                                                                                             "development":  {
+                                                                                                                 "sourceMap":  true,
+                                                                                                                 "optimization":  false
+                                                                                                             }
+                                                                                         }
+                                                                  },
+                                                        "serve":  {
+                                                                      "builder":  "@angular/build:dev-server",
+                                                                      "options":  {
+                                                                                      "buildTarget":  "minishop:build"
+                                                                                  }
+                                                                  },
+                                                        "test":  {
+                                                                     "builder":  "@angular/build:unit-test",
+                                                                     "options":  {
+                                                                                     "tsConfig":  "tsconfig.spec.json"
+                                                                                 }
+                                                                 }
+                                                    }
+                                  }
+                 }
+}
