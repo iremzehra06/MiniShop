@@ -55,6 +55,16 @@ public static class ShopEndpoints
             return Results.NoContent();
         });
 
+        var orders = api.MapGroup("/orders").RequireAuthorization();
+        orders.MapGet("/", (HttpContext context, OrderService service) => service.List(context.User.UserId()));
+        orders.MapPost("/", async (HttpContext context, OrderService service) =>
+        {
+            var order = await service.Checkout(context.User.UserId());
+            return Results.Accepted(value: order);
+        });
+        orders.MapGet("/all", (OrderService service) => service.List(null)).RequireAuthorization("Admin");
+        orders.MapPut("/{id:guid}/status", async (Guid id, OrderStatusInput input, OrderService service) =>
+            Found(await service.UpdateStatus(id, input.Status))).RequireAuthorization("Admin");
     }
 
     private static IResult Found<T>(T? value) => value is null ? Results.NotFound() : Results.Ok(value);

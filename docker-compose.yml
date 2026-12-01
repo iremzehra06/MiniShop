@@ -23,6 +23,19 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: minishop
+      RABBITMQ_DEFAULT_PASS: minishop-local
+    ports: ["127.0.0.1:5672:5672", "127.0.0.1:15672:15672"]
+    volumes: [rabbitmq:/var/lib/rabbitmq]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
   mailpit:
     image: axllent/mailpit:v1
     ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
@@ -30,3 +43,4 @@ services:
 volumes:
   postgres:
   redis:
+  rabbitmq:

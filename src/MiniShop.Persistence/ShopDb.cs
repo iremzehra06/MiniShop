@@ -9,6 +9,7 @@ public sealed class ShopDb(DbContextOptions<ShopDb> options) : DbContext(options
     public DbSet<User> Users => Set<User>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Product> Products => Set<Product>();
+    public DbSet<Order> Orders => Set<Order>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -19,6 +20,13 @@ public sealed class ShopDb(DbContextOptions<ShopDb> options) : DbContext(options
         model.Entity<Product>().Property(x => x.Price).HasPrecision(12, 2);
         model.Entity<Product>().Property(x => x.Stock).IsConcurrencyToken();
         model.Entity<Product>().HasOne<Category>().WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
+        model.Entity<Order>().HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+        model.Entity<Order>().HasIndex(x => new { x.UserId, x.CreatedAt });
+        model.Entity<Order>().HasIndex(x => new { x.UserId, x.CartVersion }).IsUnique();
+        model.Entity<Order>().Property(x => x.Status).IsConcurrencyToken();
+        model.Entity<Order>().Property(x => x.TotalAmount).HasPrecision(18, 2);
+        model.Entity<Order>().Property(x => x.StockProcessed).IsConcurrencyToken();
+        model.Entity<OrderItem>().Property(x => x.UnitPrice).HasPrecision(12, 2);
     }
 
     public Task Save() => SaveChangesAsync();
