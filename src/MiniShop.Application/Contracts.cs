@@ -31,6 +31,10 @@ public interface IEmailService
 {
     Task Send(string email, string subject, string html);
 }
+public interface IEventBus
+{
+    Task Publish(OrderCreatedEvent message, CancellationToken cancellationToken = default);
+}
 public record TokenPair(string AccessToken, string RefreshToken, Role Role);
 public record RefreshToken(Guid UserId, int Version, DateTimeOffset ExpiresAt);
 public interface ITokenService
@@ -40,6 +44,11 @@ public interface ITokenService
     Task<string> IssueAction(Guid userId, string purpose, TimeSpan expiry);
     Task<Guid?> ConsumeAction(string token, string purpose);
 }
+public interface IOrderConsumer
+{
+    Task Handle(string operation, OrderCreatedEvent message);
+}
+
 public record CategoryInput(string Name);
 public record ProductInput(string Name, decimal Price, int Stock, Guid CategoryId);
 public record Credentials(string Email, string Password);
@@ -47,6 +56,7 @@ public record CartInput(int Quantity);
 public record TokenInput(string Token);
 public record ResetInput(string Token, string Password);
 public record EmailInput(string Email);
+public record OrderStatusInput(OrderStatus Status);
 
 public sealed class CategoryValidator : AbstractValidator<CategoryInput>
 {

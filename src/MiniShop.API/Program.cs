@@ -1,4 +1,4 @@
-using System.Text.Json.Serialization;
+using RabbitMQ.Client;
 using System.Text.Json.Serialization;
 using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -27,7 +27,13 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ShopExceptionHandler>();
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
 builder.Services.AddOpenApi();
-builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
+builder.Services.AddScoped<OrderService>();
+builder.Services.AddScoped<IOrderConsumer>(sp => sp.GetRequiredService<OrderService>());
+builder.Services.AddSingleton(new ConnectionFactory { Uri = new Uri(config["RabbitMQ:Uri"]!) });
+builder.Services.AddSingleton<OrdersBus>();
+builder.Services.AddSingleton<IEventBus>(sp => sp.GetRequiredService<OrdersBus>());
+builder.Services.AddHostedService<OrderWorker>();
+builder.Services.AddHostedService<OrderDispatcher>();
 builder.Services.AddDbContext<ShopDb>(options => options.UseNpgsql(db));
 builder.Services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<ShopDb>());
 builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
@@ -96,6 +102,7 @@ namespace MiniShop.API
             var (status, detail) = exception switch
             {
                 ValidationException => (400, exception.Message),
+                ShopConflict => (409, exception.Message),
                 DbUpdateException => (409, "Kayıt değişikliği mevcut verilerle çakışıyor."),
                 _ => (500, "İstek işlenirken hata oluştu.")
             };
