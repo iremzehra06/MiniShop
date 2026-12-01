@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../MiniShop.Domain/MiniShop.Domain.csproj" />
+  </ItemGroup>
+</Project>
