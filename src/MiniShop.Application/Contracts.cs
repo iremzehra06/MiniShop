@@ -14,8 +14,26 @@ public interface IUnitOfWork
 {
     Task Save();
 }
+public interface IEmailService
+{
+    Task Send(string email, string subject, string html);
+}
+public record TokenPair(string AccessToken, string RefreshToken, Role Role);
+public record RefreshToken(Guid UserId, int Version, DateTimeOffset ExpiresAt);
+public interface ITokenService
+{
+    Task<TokenPair> Issue(User user);
+    Task<RefreshToken?> Consume(string token);
+    Task<string> IssueAction(Guid userId, string purpose, TimeSpan expiry);
+    Task<Guid?> ConsumeAction(string token, string purpose);
+}
 public record CategoryInput(string Name);
 public record ProductInput(string Name, decimal Price, int Stock, Guid CategoryId);
+public record Credentials(string Email, string Password);
+public record TokenInput(string Token);
+public record ResetInput(string Token, string Password);
+public record EmailInput(string Email);
+
 public sealed class CategoryValidator : AbstractValidator<CategoryInput>
 {
     public CategoryValidator() => RuleFor(x => x.Name).NotEmpty().MaximumLength(120);
@@ -30,6 +48,14 @@ public sealed class ProductValidator : AbstractValidator<ProductInput>
         RuleFor(x => x.CategoryId).NotEmpty();
     }
 }
+public sealed class EmailValidator : AbstractValidator<EmailInput>
+{
+    public EmailValidator()
+    {
+        RuleFor(x => x.Email).NotEmpty().MaximumLength(254).EmailAddress();
+    }
+}
+
 public sealed class CatalogService(
     IRepository<Category> categories, IRepository<Product> products,
     IUnitOfWork unit)

@@ -6,11 +6,14 @@ namespace MiniShop.Persistence;
 
 public sealed class ShopDb(DbContextOptions<ShopDb> options) : DbContext(options), IUnitOfWork
 {
+    public DbSet<User> Users => Set<User>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Product> Products => Set<Product>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
+        model.Entity<User>().HasIndex(x => x.Email).IsUnique();
+        model.Entity<User>().Property(x => x.Email).HasMaxLength(254);
         model.Entity<Category>().Property(x => x.Name).HasMaxLength(120);
         model.Entity<Product>().Property(x => x.Name).HasMaxLength(160);
         model.Entity<Product>().Property(x => x.Price).HasPrecision(12, 2);
