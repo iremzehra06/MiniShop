@@ -1,9 +1,1 @@
-<Solution>
-  <Folder Name="/src/">
-    <Project Path="src/MiniShop.Domain/MiniShop.Domain.csproj" />
-    <Project Path="src/MiniShop.Application/MiniShop.Application.csproj" />
-    <Project Path="src/MiniShop.Persistence/MiniShop.Persistence.csproj" />
-    <Project Path="src/MiniShop.Infrastructure/MiniShop.Infrastructure.csproj" />
-    <Project Path="src/MiniShop.API/MiniShop.API.csproj" />
-  </Folder>
-</Solution>
+<Solution><Folder Name="/src/"><Project Path="src/MiniShop.Domain/MiniShop.Domain.csproj" /><Project Path="src/MiniShop.Application/MiniShop.Application.csproj" /><Project Path="src/MiniShop.Persistence/MiniShop.Persistence.csproj" /><Project Path="src/MiniShop.Infrastructure/MiniShop.Infrastructure.csproj" /><Project Path="src/MiniShop.API/MiniShop.API.csproj" /></Folder><Folder Name="/tests/"><Project Path="tests/MiniShop.Application.Tests/MiniShop.Application.Tests.csproj" /></Folder></Solution>
