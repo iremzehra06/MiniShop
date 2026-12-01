@@ -1,0 +1,42 @@
+using FluentValidation;
+using MiniShop.Application;
+using MiniShop.Domain;
+
+namespace MiniShop.API;
+
+public static class ShopEndpoints
+{
+    public static void MapShop(this WebApplication app)
+    {
+        var api = app.MapGroup("/api");
+        var products = api.MapGroup("/products");
+        products.MapGet("/", (CatalogService catalog) => catalog.Products());
+        products.MapGet("/{id:guid}", async (Guid id, IRepository<Product> repo) => Found(await repo.Find(id)));
+        products.MapPost("/", async (ProductInput input, CatalogService catalog) =>
+        {
+            var product = await catalog.WriteProduct(null, input);
+            return Results.Created($"/api/products/{product!.Id}", product);
+        });
+        products.MapPut("/{id:guid}", async (Guid id, ProductInput input, CatalogService catalog) =>
+            Found(await catalog.WriteProduct(id, input)));
+        products.MapDelete("/{id:guid}", async (Guid id, IRepository<Product> repo, CatalogService catalog) =>
+            Deleted(await catalog.Delete(id, repo)));
+
+        var categories = api.MapGroup("/categories");
+        categories.MapGet("/", (CatalogService catalog) => catalog.Categories());
+        categories.MapGet("/{id:guid}", async (Guid id, IRepository<Category> repo) => Found(await repo.Find(id)));
+        categories.MapPost("/", async (CategoryInput input, CatalogService catalog) =>
+        {
+            var category = await catalog.WriteCategory(null, input);
+            return Results.Created($"/api/categories/{category!.Id}", category);
+        });
+        categories.MapPut("/{id:guid}", async (Guid id, CategoryInput input, CatalogService catalog) =>
+            Found(await catalog.WriteCategory(id, input)));
+        categories.MapDelete("/{id:guid}", async (Guid id, IRepository<Category> repo, CatalogService catalog) =>
+            Deleted(await catalog.Delete(id, repo)));
+
+    }
+
+    private static IResult Found<T>(T? value) => value is null ? Results.NotFound() : Results.Ok(value);
+    private static IResult Deleted(bool deleted) => deleted ? Results.NoContent() : Results.NotFound();
+}
