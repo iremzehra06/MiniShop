@@ -39,7 +39,30 @@ services:
   mailpit:
     image: axllent/mailpit:v1
     ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
-
+  api:
+    build:
+      context: .
+      dockerfile: src/MiniShop.API/Dockerfile
+    environment:
+      ConnectionStrings__Shop: Host=postgres;Database=minishop;Username=minishop;Password=minishop-local
+      ConnectionStrings__Redis: redis:6379
+      RabbitMQ__Uri: amqp://minishop:minishop-local@rabbitmq:5672/
+      Mail__Host: mailpit
+      ClientUrl: ${CLIENT_URL:-http://localhost:4200}
+      Jwt__Key: ${JWT_KEY:-minishop-compose-development-key-only}
+      Admin__Email: ${ADMIN_EMAIL:-admin@minishop.test}
+      Admin__Password: ${ADMIN_PASSWORD:-ChangeMe-MiniShop-2026}
+      SeedDemoCatalog: "true"
+    ports: ["127.0.0.1:5080:8080"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+      mailpit: {condition: service_started}
+  client:
+    build: ./client
+    ports: ["127.0.0.1:4200:80"]
+    depends_on: [api]
 volumes:
   postgres:
   redis:
