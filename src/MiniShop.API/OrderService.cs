@@ -1,3 +1,4 @@
+using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using MiniShop.Application;
 using MiniShop.Domain;
@@ -106,3 +107,56 @@ public sealed class OrderService(ShopDb db, ICartStore cart, ICacheService cache
 }
 
 public sealed class ShopConflict(string message) : Exception(message);
+
+public sealed class ShopJobs(ShopDb db, IEmailService mail, ICartStore cart, IEventBus bus, IConfiguration config, TokenService tokens)
+{
+    [AutomaticRetry(Attempts = 3)]
+    public async Task Welcome(Guid userId)
+    {
+        var user = await db.Users.FindAsync(userId);
+        if (user is not null) await mail.Send(user.Email, "MiniShop'a hoş geldin", "<p>Hesabın kullanıma hazır.</p>");
+    }
+
+    [AutomaticRetry(Attempts = 3)]
+    public async Task Remind(Guid userId, Guid version)
+    {
+        var current = await cart.Read(userId);
+        if (current.Version != version || current.Items.Count == 0 ||
+            await db.Orders.AnyAsync(x => x.UserId == userId && x.CartVersion == version && x.Status != OrderStatus.Cancelled)) return;
+        var user = await db.Users.FindAsync(userId);
+        if (user is not null) await mail.Send(user.Email, "Sepetin seni bekliyor", "<p>Sepetine eklediğin ürünleri incelemek için MiniShop'a dön.</p>");
+    }
+
+    [AutomaticRetry(Attempts = 3)]
+    public async Task DailyReport()
+    {
+        var recipient = config["Admin:Email"];
+        if (string.IsNullOrWhiteSpace(recipient)) return;
+        var zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
+        var endLocal = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).Date;
+        var start = TimeZoneInfo.ConvertTimeToUtc(endLocal.AddDays(-1), zone);
+        var end = TimeZoneInfo.ConvertTimeToUtc(endLocal, zone);
+        var sales = db.Orders.Where(x => x.CreatedAt >= start && x.CreatedAt < end &&
+            (x.Status == OrderStatus.Paid || x.Status == OrderStatus.Shipped || x.Status == OrderStatus.Delivered));
+        await mail.Send(recipient, "MiniShop günlük satış raporu",
+            $"<p>{endLocal.AddDays(-1):yyyy-MM-dd} · {await sales.CountAsync()} sipariş · {await sales.SumAsync(x => x.TotalAmount):F2} TL</p>");
+    }
+
+    [AutomaticRetry(Attempts = 3)]
+    public async Task DispatchOrder(Guid id)
+    {
+        var order = await db.Orders.FindAsync(id);
+        if (order is null || order.EventDispatched) return;
+        await bus.Publish(new OrderCreatedEvent(id, order.UserId, order.CartVersion));
+        await db.Orders.Where(x => x.Id == id).ExecuteUpdateAsync(update => update.SetProperty(x => x.EventDispatched, true));
+    }
+
+    [DisableConcurrentExecution(60)]
+    public async Task DispatchOrders()
+    {
+        var ids = await db.Orders.Where(x => !x.EventDispatched).OrderBy(x => x.CreatedAt).Select(x => x.Id).Take(100).ToListAsync();
+        foreach (var id in ids) await DispatchOrder(id);
+    }
+
+    public Task CleanupTokens() => tokens.CleanupUnboundedTokens();
+}

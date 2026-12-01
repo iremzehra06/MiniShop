@@ -94,6 +94,22 @@ public sealed class TokenService(IConnectionMultiplexer redis, JwtSettings setti
         return value.HasValue ? JsonSerializer.Deserialize<RefreshToken>(value.ToString()) : null;
     }
 
+    public async Task CleanupUnboundedTokens()
+    {
+        foreach (var endpoint in redis.GetEndPoints())
+        {
+            var server = redis.GetServer(endpoint);
+            if (!server.IsConnected || server.IsReplica) continue;
+            await foreach (var key in server.KeysAsync(Db.Database, "tokens:*"))
+                await Db.ScriptEvaluateAsync("""
+                    if redis.call('PTTL', KEYS[1]) == -1 then
+                        return redis.call('UNLINK', KEYS[1])
+                    end
+                    return 0
+                    """, [key]);
+        }
+    }
+
     public async Task<string> IssueAction(Guid userId, string purpose, TimeSpan expiry)
     {
         var token = RandomToken();
