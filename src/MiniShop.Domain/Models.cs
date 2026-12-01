@@ -1,8 +1,18 @@
 namespace MiniShop.Domain;
 
+public enum Role { Customer, Admin }
 public abstract class Entity
 {
     public Guid Id { get; init; } = Guid.NewGuid();
+}
+
+public sealed class User : Entity
+{
+    public required string Email { get; init; }
+    public string PasswordHash { get; set; } = "";
+    public Role Role { get; init; }
+    public bool IsEmailConfirmed { get; set; }
+    public int TokenVersion { get; set; }
 }
 
 public sealed class Category : Entity

@@ -16,11 +16,11 @@ public static class ShopEndpoints
         {
             var product = await catalog.WriteProduct(null, input);
             return Results.Created($"/api/products/{product!.Id}", product);
-        });
+        }).RequireAuthorization("Admin");
         products.MapPut("/{id:guid}", async (Guid id, ProductInput input, CatalogService catalog) =>
-            Found(await catalog.WriteProduct(id, input)));
+            Found(await catalog.WriteProduct(id, input))).RequireAuthorization("Admin");
         products.MapDelete("/{id:guid}", async (Guid id, IRepository<Product> repo, CatalogService catalog) =>
-            Deleted(await catalog.Delete(id, repo)));
+            Deleted(await catalog.Delete(id, repo))).RequireAuthorization("Admin");
 
         var categories = api.MapGroup("/categories");
         categories.MapGet("/", (CatalogService catalog) => catalog.Categories());
@@ -29,11 +29,11 @@ public static class ShopEndpoints
         {
             var category = await catalog.WriteCategory(null, input);
             return Results.Created($"/api/categories/{category!.Id}", category);
-        });
+        }).RequireAuthorization("Admin");
         categories.MapPut("/{id:guid}", async (Guid id, CategoryInput input, CatalogService catalog) =>
-            Found(await catalog.WriteCategory(id, input)));
+            Found(await catalog.WriteCategory(id, input))).RequireAuthorization("Admin");
         categories.MapDelete("/{id:guid}", async (Guid id, IRepository<Category> repo, CatalogService catalog) =>
-            Deleted(await catalog.Delete(id, repo)));
+            Deleted(await catalog.Delete(id, repo))).RequireAuthorization("Admin");
 
     }
 
